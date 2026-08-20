@@ -1,0 +1,50 @@
+Update the Account Rating based on Total amount of related Opportunities
+
+Trigger OppTrigger on Opportunity(after insert,after update){
+  
+    Set<Id> accountIds = new Set<Id>();
+    Map<Id,Opportunity> accToOppMap = new Map<Id,Opportunity>();
+    for(Opportunity opp: Trigger.new){
+        if(opp.accountId != null){
+            accountIds.add(opp.accountId);
+            
+        }
+    }
+    if(Trigger.IsUpdate){
+      for(Opportunity opp: Trigger.old){
+        if(opp.accountId != null){
+            accountIds.add(opp.accountId);
+            
+        }
+    }
+    
+    }
+    Map<Id,Decimal> totalAmountMap = new Map<Id,Decimal>();
+    for(AggregateResult ar: [Select accountId accId , Sum(amount) totalAmount from Opportunity where accountId IN: accountIds Group By accountId ]){
+        totalAmountMap.put((Id) ar.get('accId'), (Decimal) ar.get('totalAmount'));
+    }
+    List<Account> accToUpdate = new List<Account>();
+    for(Id accId :accountIds ){
+        if(totalAmountMap.containsKey(accId)){
+            Account acc = new Account();
+            acc.Id= accId;
+            Decimal total = totalAmountMap.get(accId);
+            if(total<=50000){
+                acc.Rating ='Cold';
+            }
+            else If(total>50000 && total<=100000){
+                acc.Rating ='Warm';
+            }
+            else{
+                acc.Rating ='Hot';
+            }
+            accToUpdate.add(acc);
+        }
+    }
+    if(!accToUpdate.isEmpty()){
+        update accToUpdate;
+    }
+
+
+
+}
